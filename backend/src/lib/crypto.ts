@@ -2,7 +2,6 @@ import crypto from 'node:crypto';
 import argon2 from 'argon2';
 
 const SLUG_ALPHABET = '23456789abcdefghijkmnpqrstuvwxyz';
-const RECOVERY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
 export async function hashPassword(password: string): Promise<string> {
   return argon2.hash(password, {
@@ -36,23 +35,6 @@ export function generateTrackingSlug(length = 8): string {
     slug += SLUG_ALPHABET[bytes[i] % SLUG_ALPHABET.length];
   }
   return slug;
-}
-
-export function generateRecoveryCodes(count = 8): string[] {
-  const codes: string[] = [];
-  for (let i = 0; i < count; i++) {
-    const bytes = crypto.randomBytes(12);
-    let raw = '';
-    for (let j = 0; j < 12; j++) {
-      raw += RECOVERY_ALPHABET[bytes[j] % RECOVERY_ALPHABET.length];
-    }
-    codes.push(`${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`);
-  }
-  return codes;
-}
-
-export function normalizeRecoveryCode(code: string): string {
-  return code.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
 }
 
 export function signHmac(value: string, secret: string): string {

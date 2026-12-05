@@ -30,22 +30,8 @@ model User {
   updatedAt           DateTime       @updatedAt
   trackingLinks       TrackingLink[]
   sessions            Session[]
-  recoveryCodes       RecoveryCode[]
 
   @@index([username])
-}
-
-model RecoveryCode {
-  id        String    @id @default(cuid())
-  userId    String
-  codeHash  String
-  usedAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([userId])
-  @@index([userId, usedAt])
 }
 
 model TrackingLink {

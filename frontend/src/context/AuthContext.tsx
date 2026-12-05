@@ -5,12 +5,10 @@ import type { TrackingLink, User } from '../types/api';
 interface RegisterResult {
   user: User;
   trackingLink: TrackingLink;
-  recoveryCodes: string[];
 }
 
 interface AuthContextValue {
   user: User | null;
-  unusedRecoveryCodes: number;
   loading: boolean;
   refreshUser: () => Promise<void>;
   login: (username: string, password: string) => Promise<User>;
@@ -27,22 +25,18 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [unusedRecoveryCodes, setUnusedRecoveryCodes] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const refreshUser = useCallback(async () => {
     try {
       const res = await apiFetch<{
         user: User;
-        unusedRecoveryCodes: number;
         csrfToken: string;
       }>('/api/auth/me', { method: 'GET' });
       setUser(res.user);
-      setUnusedRecoveryCodes(res.unusedRecoveryCodes);
       setCsrfToken(res.csrfToken);
     } catch {
       setUser(null);
-      setUnusedRecoveryCodes(0);
     } finally {
       setLoading(false);
     }
@@ -69,12 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         body: { username, password, confirmPassword },
       });
       setUser(res.user);
-      setUnusedRecoveryCodes(res.recoveryCodes.length);
       setCsrfToken(res.csrfToken);
       return {
         user: res.user,
         trackingLink: res.trackingLink,
-        recoveryCodes: res.recoveryCodes,
       };
     },
     []
@@ -85,7 +77,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } finally {
       setUser(null);
-      setUnusedRecoveryCodes(0);
     }
   }, []);
 
@@ -93,7 +84,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     <AuthContext.Provider
       value={{
         user,
-        unusedRecoveryCodes,
         loading,
         refreshUser,
         login,

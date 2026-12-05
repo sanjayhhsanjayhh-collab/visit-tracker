@@ -80,7 +80,6 @@ describe('InstaTrace End-to-End Integration Suite', () => {
   let originalLinkId = '';
   let originalSlug = '';
   let rotatedSlug = '';
-  let recoveryCodes1: string[] = [];
 
   const user1Name = `creator_${Date.now()}`;
   const user2Name = `other_${Date.now()}`;
@@ -107,7 +106,7 @@ describe('InstaTrace End-to-End Integration Suite', () => {
     expect(res.status).toBe(403);
   });
 
-  it('registers user 1, hashes password with Argon2id, returns tracking link and recovery codes', async () => {
+  it('registers user 1, hashes password with Argon2id, and returns tracking link', async () => {
     csrf1 = await getCsrf(agent1);
 
     const res = await agent1
@@ -124,11 +123,9 @@ describe('InstaTrace End-to-End Integration Suite', () => {
     expect(res.body.user.passwordHash).toBeUndefined();
     expect(res.body.trackingLink.slug).toMatch(/^[a-z0-9]{8,}$/);
     expect(res.body.trackingLink.enabled).toBe(true);
-    expect(res.body.recoveryCodes).toHaveLength(8);
 
     originalLinkId = res.body.trackingLink.id;
     originalSlug = res.body.trackingLink.slug;
-    recoveryCodes1 = res.body.recoveryCodes;
     csrf1 = res.body.csrfToken;
 
     // Verify HTTP-only cookie was set
@@ -357,7 +354,7 @@ describe('InstaTrace End-to-End Integration Suite', () => {
     expect(newSlugCheck.body.enabled).toBe(true);
   });
 
-  it('supports password change and recovery code reset', async () => {
+  it('supports password change and login with updated password', async () => {
     const pwRes = await agent1
       .post('/api/auth/password')
       .set('X-CSRF-Token', csrf1)
@@ -368,20 +365,16 @@ describe('InstaTrace End-to-End Integration Suite', () => {
       });
     expect(pwRes.status).toBe(200);
 
-    // Recover using first recovery code
-    const recoverAgent = request.agent(app);
-    const rCsrf = await getCsrf(recoverAgent);
-    const recoverRes = await recoverAgent
-      .post('/api/auth/recover')
-      .set('X-CSRF-Token', rCsrf)
+    const loginNewAgent = request.agent(app);
+    const lCsrf = await getCsrf(loginNewAgent);
+    const loginNewRes = await loginNewAgent
+      .post('/api/auth/login')
+      .set('X-CSRF-Token', lCsrf)
       .send({
         username: user1Name,
-        recoveryCode: recoveryCodes1[0],
-        newPassword: 'RecoveredPass789',
-        confirmNewPassword: 'RecoveredPass789',
+        password: passwordUpdated,
       });
-    expect(recoverRes.status).toBe(200);
-    expect(recoverRes.body.remainingRecoveryCodes).toBe(7);
+    expect(loginNewRes.status).toBe(200);
   });
 
   it('enforces authentication rate limiting', async () => {

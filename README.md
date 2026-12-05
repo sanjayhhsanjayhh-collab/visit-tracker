@@ -53,7 +53,7 @@ npm run dev:frontend  # http://localhost:5173
 
 ## Testing
 
-Run the automated backend integration & end-to-end test suite (covers auth, session persistence, link rotation/disable, traffic classification, duplicate/bot filtering, voluntary IG handle submission, account isolation, password change, recovery codes, CSRF, and rate limiting):
+Run the automated backend integration & end-to-end test suite (covers auth, session persistence, link rotation/disable, traffic classification, duplicate/bot filtering, voluntary IG handle submission, account isolation, password change, CSRF, and rate limiting):
 
 ```bash
 npm --prefix backend test

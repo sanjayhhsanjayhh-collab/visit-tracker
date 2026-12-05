@@ -1,16 +1,32 @@
 import { CookieOptions, NextFunction, Request, Response } from 'express';
-import { env } from '../config/env.js';
 import { hashToken } from '../lib/crypto.js';
 import { prisma } from '../lib/prisma.js';
 
 export const SESSION_COOKIE_NAME = 'instatrace_session';
 
-export function getSessionCookieOptions(maxAgeMs?: number): CookieOptions {
-  const isProd = env.NODE_ENV === 'production';
+function isHttpsRequest(req: Request): boolean {
+  const forwardedProto = req.get('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  return req.secure || forwardedProto === 'https';
+}
+
+function isCrossOriginRequest(req: Request): boolean {
+  const origin = req.get('origin');
+  const host = req.get('x-forwarded-host')?.split(',')[0]?.trim() || req.get('host');
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host.toLowerCase() !== host.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
+export function getSessionCookieOptions(req: Request, maxAgeMs?: number): CookieOptions {
+  const https = isHttpsRequest(req);
+  const crossSite = https && isCrossOriginRequest(req);
   return {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax',
+    secure: https,
+    sameSite: crossSite ? 'none' : 'lax',
     path: '/',
     ...(maxAgeMs !== undefined ? { maxAge: maxAgeMs } : {}),
   };
@@ -46,14 +62,14 @@ export async function requireAuth(
     });
 
     if (!session) {
-      res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions());
+      res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions(req));
       res.status(401).json({ error: 'Invalid or expired session' });
       return;
     }
 
     if (session.expiresAt <= new Date()) {
       await prisma.session.delete({ where: { id: session.id } }).catch(() => {});
-      res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions());
+      res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions(req));
       res.status(401).json({ error: 'Session expired. Please log in again.' });
       return;
     }

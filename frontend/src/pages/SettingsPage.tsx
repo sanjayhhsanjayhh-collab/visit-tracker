@@ -1,23 +1,17 @@
-import { KeyRound, Lock, Shield, Trash2 } from 'lucide-react';
+import { Lock, Shield, Trash2 } from 'lucide-react';
 import { FormEvent, useState } from 'react';
-import { RecoveryCodesModal } from '../components/RecoveryCodesModal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError, apiFetch } from '../lib/api';
 import type { User } from '../types/api';
 
 export function SettingsPage() {
-  const { user, unusedRecoveryCodes, setUser, refreshUser } = useAuth();
+  const { user, setUser } = useAuth();
 
   // Password Change State
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [pwMessage, setPwMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
-  // Recovery Codes State
-  const [regenPassword, setRegenPassword] = useState('');
-  const [newCodes, setNewCodes] = useState<string[] | null>(null);
-  const [regenError, setRegenError] = useState<string | null>(null);
 
   // Privacy & Retention State
   const [retentionDays, setRetentionDays] = useState<number>(user?.retentionDays ?? 90);
@@ -47,25 +41,6 @@ export function SettingsPage() {
         type: 'err',
         text: err instanceof ApiError ? err.message : 'Failed to change password',
       });
-    }
-  };
-
-  const handleRegenerateCodes = async (e: FormEvent) => {
-    e.preventDefault();
-    setRegenError(null);
-    try {
-      const res = await apiFetch<{ recoveryCodes: string[] }>(
-        '/api/auth/recovery-codes/regenerate',
-        {
-          method: 'POST',
-          body: { currentPassword: regenPassword },
-        }
-      );
-      setRegenPassword('');
-      setNewCodes(res.recoveryCodes);
-      await refreshUser();
-    } catch (err) {
-      setRegenError(err instanceof ApiError ? err.message : 'Could not regenerate codes');
     }
   };
 
@@ -106,18 +81,10 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      {newCodes && (
-        <RecoveryCodesModal
-          codes={newCodes}
-          title="New Recovery Codes Generated"
-          onClose={() => setNewCodes(null)}
-        />
-      )}
-
       <div>
         <h1 className="text-2xl font-bold text-white tracking-tight">Settings</h1>
         <p className="text-sm text-slate-400">
-          Security, recovery codes, and data retention controls
+          Security and data retention controls
         </p>
       </div>
 
@@ -173,47 +140,6 @@ export function SettingsPage() {
         >
           Update Password
         </button>
-      </form>
-
-      {/* Recovery Codes */}
-      <form onSubmit={handleRegenerateCodes} className="glass-card rounded-2xl p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <KeyRound className="h-4 w-4 text-amber-400" />
-            <h2 className="text-base font-bold text-white">Account Recovery Codes</h2>
-          </div>
-          <span className="text-xs font-mono text-slate-400">
-            {unusedRecoveryCodes} unused code(s)
-          </span>
-        </div>
-
-        <p className="text-xs text-slate-400">
-          Regenerating replaces all previous unused recovery codes. Confirm your current password
-          to generate 8 fresh one-time codes.
-        </p>
-
-        {regenError && (
-          <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200">
-            {regenError}
-          </div>
-        )}
-
-        <div className="flex flex-col sm:flex-row gap-3">
-          <input
-            type="password"
-            required
-            value={regenPassword}
-            onChange={(e) => setRegenPassword(e.target.value)}
-            placeholder="Confirm current password"
-            className="flex-1 rounded-xl border border-white/10 bg-[#0B0B0F] px-3.5 py-2.5 text-sm text-white focus:border-[#8B5CF6] focus:outline-none"
-          />
-          <button
-            type="submit"
-            className="rounded-xl border border-white/10 bg-white/[0.06] px-4 py-2.5 text-xs font-semibold text-white hover:bg-white/[0.1] transition"
-          >
-            Regenerate Codes
-          </button>
-        </div>
       </form>
 
       {/* Privacy & Data Retention */}

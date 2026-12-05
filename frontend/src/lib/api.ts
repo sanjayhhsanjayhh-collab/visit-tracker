@@ -31,10 +31,27 @@ export async function ensureCsrfToken(): Promise<string> {
     method: 'GET',
     credentials: 'include',
   });
+  const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
-    throw new ApiError('Failed to initialize security token', res.status);
+    const errJson = contentType.includes('application/json')
+      ? await res.json().catch(() => null)
+      : null;
+    const detail = errJson?.error ? `: ${errJson.error}` : '';
+    throw new ApiError(
+      `Failed to initialize security token (HTTP ${res.status}${detail})`,
+      res.status
+    );
+  }
+  if (!contentType.includes('application/json')) {
+    throw new ApiError(
+      'API endpoint unavailable (received non-JSON response from /api/auth/csrf). Check that the backend service is running.',
+      502
+    );
   }
   const data = (await res.json()) as { csrfToken: string };
+  if (!data?.csrfToken) {
+    throw new ApiError('Security token missing from server response', 502);
+  }
   cachedCsrfToken = data.csrfToken;
   return data.csrfToken;
 }

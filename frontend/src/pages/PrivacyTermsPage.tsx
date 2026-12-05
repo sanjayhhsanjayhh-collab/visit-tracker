@@ -70,9 +70,8 @@ export function PrivacyTermsPage() {
             <h2 className="text-base font-bold text-white">4. Account Security &amp; Retention</h2>
             <p>
               Owner accounts require only a username and password (no email required), hashed with
-              Argon2id and protected with HTTP-only session cookies, CSRF tokens, and one-time
-              recovery codes. Owners can configure retention windows and delete all analytics data
-              from Settings.
+              Argon2id and protected with HTTP-only session cookies and CSRF tokens. Owners can
+              configure retention windows and delete all analytics data from Settings.
             </p>
           </section>
         </div>

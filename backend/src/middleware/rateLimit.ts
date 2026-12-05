@@ -6,6 +6,7 @@ export const authRateLimiter = rateLimit({
   max: env.RATE_LIMIT_AUTH_MAX,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     error: 'Too many authentication attempts. Please wait a few minutes and try again.',
   },
@@ -16,6 +17,7 @@ export const trackingRateLimiter = rateLimit({
   max: env.RATE_LIMIT_TRACK_MAX,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     error: 'Too many tracking requests. Please slow down.',
   },
@@ -26,6 +28,7 @@ export const apiRateLimiter = rateLimit({
   max: 400,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  validate: { xForwardedForHeader: false },
   message: {
     error: 'Too many requests. Please try again shortly.',
   },

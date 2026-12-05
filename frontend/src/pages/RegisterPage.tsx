@@ -2,7 +2,6 @@ import { ArrowRight, Check, Copy, Lock, ShieldCheck, UserPlus } from 'lucide-rea
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
-import { RecoveryCodesModal } from '../components/RecoveryCodesModal';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
 import type { TrackingLink } from '../types/api';
@@ -18,8 +17,6 @@ export function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [createdLink, setCreatedLink] = useState<TrackingLink | null>(null);
-  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
-  const [showCodesModal, setShowCodesModal] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -35,8 +32,6 @@ export function RegisterPage() {
     try {
       const res = await register(username, password, confirmPassword);
       setCreatedLink(res.trackingLink);
-      setRecoveryCodes(res.recoveryCodes);
-      setShowCodesModal(true);
     } catch (err) {
       if (err instanceof ApiError) {
         const firstDetail = err.details
@@ -63,13 +58,6 @@ export function RegisterPage() {
     const publicUrl = `${window.location.origin}/u/${createdLink.slug}`;
     return (
       <div className="min-h-screen bg-[#0B0B0F] flex items-center justify-center p-4">
-        {showCodesModal && recoveryCodes && (
-          <RecoveryCodesModal
-            codes={recoveryCodes}
-            onClose={() => setShowCodesModal(false)}
-          />
-        )}
-
         <div className="glass-card w-full max-w-lg rounded-3xl p-7 border border-white/10">
           <div className="flex items-center gap-3 mb-4">
             <div className="h-11 w-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
@@ -102,25 +90,14 @@ export function RegisterPage() {
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3">
-            {recoveryCodes && (
-              <button
-                type="button"
-                onClick={() => setShowCodesModal(true)}
-                className="flex-1 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-slate-200 hover:bg-white/[0.08] transition"
-              >
-                View Recovery Codes
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate('/dashboard')}
-              className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl accent-gradient px-4 py-2.5 text-sm font-semibold text-white shadow-glow hover:opacity-95 transition"
-            >
-              <span>Open Dashboard</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/dashboard')}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl accent-gradient px-4 py-2.5 text-sm font-semibold text-white shadow-glow hover:opacity-95 transition"
+          >
+            <span>Open Dashboard</span>
+            <ArrowRight className="h-4 w-4" />
+          </button>
         </div>
       </div>
     );

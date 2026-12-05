@@ -1,4 +1,4 @@
-import { KeyRound, LogIn } from 'lucide-react';
+import { LogIn } from 'lucide-react';
 import { FormEvent, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BrandLogo } from '../components/BrandLogo';
@@ -97,14 +97,8 @@ export function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-5 flex items-center justify-between text-xs text-slate-400 pt-5 border-t border-white/[0.07]">
-          <Link
-            to="/recover"
-            className="inline-flex items-center gap-1.5 text-slate-300 hover:text-white"
-          >
-            <KeyRound className="h-3.5 w-3.5 text-[#A78BFA]" />
-            <span>Use Recovery Code</span>
-          </Link>
+        <div className="mt-5 text-center text-xs text-slate-400 pt-5 border-t border-white/[0.07]">
+          Don&apos;t have an account?{' '}
           <Link to="/register" className="text-[#A78BFA] hover:text-white font-semibold">
             Create account
           </Link>

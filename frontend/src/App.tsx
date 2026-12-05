@@ -8,7 +8,6 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { MyBioLinkPage } from './pages/MyBioLinkPage';
 import { PrivacyTermsPage } from './pages/PrivacyTermsPage';
-import { RecoverAccountPage } from './pages/RecoverAccountPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { VisitorGamePage } from './pages/VisitorGamePage';
@@ -37,7 +36,6 @@ export function App() {
           <Route path="/" element={<LandingPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/recover" element={<RecoverAccountPage />} />
           <Route path="/privacy" element={<PrivacyTermsPage />} />
           <Route path="/disabled" element={<DisabledLinkPage />} />
           <Route path="/u/:slug" element={<VisitorGamePage />} />

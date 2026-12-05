@@ -1,13 +1,11 @@
-import { Router, Request } from 'express';
+import { Request, Router } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import {
-  generateRecoveryCodes,
   generateSessionToken,
   generateTrackingSlug,
   hashPassword,
   hashToken,
-  normalizeRecoveryCode,
   verifyPassword,
 } from '../lib/crypto.js';
 import { resolvePublicOrigin } from '../lib/origin.js';
@@ -72,22 +70,6 @@ const changePasswordSchema = z
     path: ['confirmNewPassword'],
   });
 
-const recoverSchema = z
-  .object({
-    username: usernameSchema,
-    recoveryCode: z.string().trim().min(6, 'Recovery code is required'),
-    newPassword: passwordSchema,
-    confirmNewPassword: z.string(),
-  })
-  .refine((data) => data.newPassword === data.confirmNewPassword, {
-    message: 'Passwords do not match',
-    path: ['confirmNewPassword'],
-  });
-
-const regenerateCodesSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required'),
-});
-
 function buildPublicUrl(slug: string, req: Request): string {
   const base = resolvePublicOrigin(req);
   return `${base}/u/${slug}`;
@@ -130,10 +112,6 @@ authRouter.post(
       }
 
       const passwordHash = await hashPassword(password);
-      const plainRecoveryCodes = generateRecoveryCodes(8);
-      const hashedRecoveryCodes = await Promise.all(
-        plainRecoveryCodes.map((code) => hashPassword(normalizeRecoveryCode(code)))
-      );
       const slug = await createUniqueSlug();
 
       const sessionToken = generateSessionToken();
@@ -165,13 +143,6 @@ authRouter.post(
           },
         });
 
-        await tx.recoveryCode.createMany({
-          data: hashedRecoveryCodes.map((codeHash) => ({
-            userId: user.id,
-            codeHash,
-          })),
-        });
-
         await tx.session.create({
           data: {
             userId: user.id,
@@ -186,7 +157,7 @@ authRouter.post(
       res.cookie(
         SESSION_COOKIE_NAME,
         sessionToken,
-        getSessionCookieOptions(env.SESSION_TTL_HOURS * 60 * 60 * 1000)
+        getSessionCookieOptions(req, env.SESSION_TTL_HOURS * 60 * 60 * 1000)
       );
       const csrfToken = issueCsrfToken(req, res);
 
@@ -196,7 +167,6 @@ authRouter.post(
           ...created.trackingLink,
           url: buildPublicUrl(created.trackingLink.slug, req),
         },
-        recoveryCodes: plainRecoveryCodes,
         csrfToken,
       });
     } catch (err: unknown) {
@@ -262,7 +232,7 @@ authRouter.post(
       res.cookie(
         SESSION_COOKIE_NAME,
         sessionToken,
-        getSessionCookieOptions(env.SESSION_TTL_HOURS * 60 * 60 * 1000)
+        getSessionCookieOptions(req, env.SESSION_TTL_HOURS * 60 * 60 * 1000)
       );
       const csrfToken = issueCsrfToken(req, res);
 
@@ -288,7 +258,7 @@ authRouter.post('/logout', requireCsrf, requireAuth, async (req, res, next) => {
     if (req.sessionId) {
       await prisma.session.delete({ where: { id: req.sessionId } }).catch(() => {});
     }
-    res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions());
+    res.clearCookie(SESSION_COOKIE_NAME, getSessionCookieOptions(req));
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -297,13 +267,9 @@ authRouter.post('/logout', requireCsrf, requireAuth, async (req, res, next) => {
 
 authRouter.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const unusedRecoveryCodes = await prisma.recoveryCode.count({
-      where: { userId: req.user!.id, usedAt: null },
-    });
     const csrfToken = issueCsrfToken(req, res);
     res.json({
       user: req.user,
-      unusedRecoveryCodes,
       csrfToken,
     });
   } catch (err) {
@@ -346,133 +312,6 @@ authRouter.post(
       ]);
 
       res.json({ ok: true, message: 'Password updated successfully' });
-    } catch (err) {
-      next(err);
-    }
-  }
-);
-
-authRouter.post(
-  '/recover',
-  authRateLimiter,
-  requireCsrf,
-  validateBody(recoverSchema),
-  async (req, res, next) => {
-    try {
-      const { username, recoveryCode, newPassword } = req.body as z.infer<typeof recoverSchema>;
-      const normalized = normalizeRecoveryCode(recoveryCode);
-
-      const user = await prisma.user.findUnique({
-        where: { username },
-      });
-
-      if (!user) {
-        await verifyPassword(DUMMY_PASSWORD_HASH, normalized);
-        res.status(401).json({ error: 'Invalid username or recovery code' });
-        return;
-      }
-
-      const unusedCodes = await prisma.recoveryCode.findMany({
-        where: { userId: user.id, usedAt: null },
-      });
-
-      let matchedCodeId: string | null = null;
-      for (const candidate of unusedCodes) {
-        if (await verifyPassword(candidate.codeHash, normalized)) {
-          matchedCodeId = candidate.id;
-          break;
-        }
-      }
-
-      if (!matchedCodeId) {
-        res.status(401).json({ error: 'Invalid username or recovery code' });
-        return;
-      }
-
-      const newHash = await hashPassword(newPassword);
-      const sessionToken = generateSessionToken();
-      const sessionTokenHash = hashToken(sessionToken);
-      const expiresAt = new Date(Date.now() + env.SESSION_TTL_HOURS * 60 * 60 * 1000);
-
-      await prisma.$transaction([
-        prisma.recoveryCode.update({
-          where: { id: matchedCodeId },
-          data: { usedAt: new Date() },
-        }),
-        prisma.user.update({
-          where: { id: user.id },
-          data: { passwordHash: newHash },
-        }),
-        prisma.session.deleteMany({
-          where: { userId: user.id },
-        }),
-        prisma.session.create({
-          data: {
-            userId: user.id,
-            sessionTokenHash,
-            expiresAt,
-          },
-        }),
-      ]);
-
-      res.cookie(
-        SESSION_COOKIE_NAME,
-        sessionToken,
-        getSessionCookieOptions(env.SESSION_TTL_HOURS * 60 * 60 * 1000)
-      );
-      const csrfToken = issueCsrfToken(req, res);
-
-      res.json({
-        ok: true,
-        user: {
-          id: user.id,
-          username: user.username,
-          retentionDays: user.retentionDays,
-          instagramFilterOnly: user.instagramFilterOnly,
-          createdAt: user.createdAt,
-          updatedAt: user.updatedAt,
-        },
-        remainingRecoveryCodes: unusedCodes.length - 1,
-        csrfToken,
-      });
-    } catch (err) {
-      next(err);
-    }
-  }
-);
-
-authRouter.post(
-  '/recovery-codes/regenerate',
-  authRateLimiter,
-  requireCsrf,
-  requireAuth,
-  validateBody(regenerateCodesSchema),
-  async (req, res, next) => {
-    try {
-      const { currentPassword } = req.body as z.infer<typeof regenerateCodesSchema>;
-      const user = await prisma.user.findUnique({ where: { id: req.user!.id } });
-
-      if (!user || !(await verifyPassword(user.passwordHash, currentPassword))) {
-        res.status(401).json({ error: 'Current password is incorrect' });
-        return;
-      }
-
-      const plainCodes = generateRecoveryCodes(8);
-      const hashedCodes = await Promise.all(
-        plainCodes.map((code) => hashPassword(normalizeRecoveryCode(code)))
-      );
-
-      await prisma.$transaction([
-        prisma.recoveryCode.deleteMany({ where: { userId: user.id } }),
-        prisma.recoveryCode.createMany({
-          data: hashedCodes.map((codeHash) => ({
-            userId: user.id,
-            codeHash,
-          })),
-        }),
-      ]);
-
-      res.json({ recoveryCodes: plainCodes });
     } catch (err) {
       next(err);
     }
