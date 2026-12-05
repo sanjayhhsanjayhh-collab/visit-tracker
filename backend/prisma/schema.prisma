@@ -1,0 +1,115 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TrafficSource {
+  INSTAGRAM_IN_APP
+  INSTAGRAM_REFERRAL
+  DIRECT
+  OTHER_REFERRAL
+  UNKNOWN
+}
+
+enum VerificationStatus {
+  USER_PROVIDED
+  VERIFIED
+}
+
+model User {
+  id                  String         @id @default(cuid())
+  username            String         @unique
+  passwordHash        String
+  retentionDays       Int            @default(90)
+  instagramFilterOnly Boolean        @default(false)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  trackingLinks       TrackingLink[]
+  sessions            Session[]
+  recoveryCodes       RecoveryCode[]
+
+  @@index([username])
+}
+
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([userId, usedAt])
+}
+
+model TrackingLink {
+  id                String            @id @default(cuid())
+  userId            String
+  slug              String            @unique
+  label             String            @default("Instagram Bio")
+  enabled           Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  visitEvents       VisitEvent[]
+  visitorIdentities VisitorIdentity[]
+
+  @@index([userId])
+  @@index([slug])
+}
+
+model VisitEvent {
+  id                 String        @id @default(cuid())
+  trackingLinkId     String
+  anonymousVisitorId String
+  sessionKey         String?
+  trafficSource      TrafficSource @default(UNKNOWN)
+  referrerCategory   String        @default("none")
+  visitedAt          DateTime      @default(now())
+  gameStarted        Boolean       @default(false)
+  gameScore          Int           @default(0)
+  isBot              Boolean       @default(false)
+
+  trackingLink TrackingLink @relation(fields: [trackingLinkId], references: [id], onDelete: Cascade)
+
+  @@index([trackingLinkId, visitedAt])
+  @@index([trackingLinkId, anonymousVisitorId])
+  @@index([trackingLinkId, trafficSource])
+  @@index([trackingLinkId, isBot, visitedAt])
+}
+
+model VisitorIdentity {
+  id                       String             @id @default(cuid())
+  trackingLinkId           String
+  anonymousVisitorId       String
+  submittedInstagramHandle String
+  verificationStatus       VerificationStatus @default(USER_PROVIDED)
+  consentTimestamp         DateTime
+  createdAt                DateTime           @default(now())
+  updatedAt                DateTime           @updatedAt
+
+  trackingLink TrackingLink @relation(fields: [trackingLinkId], references: [id], onDelete: Cascade)
+
+  @@unique([trackingLinkId, anonymousVisitorId])
+  @@index([trackingLinkId])
+  @@index([submittedInstagramHandle])
+}
+
+model Session {
+  id               String   @id @default(cuid())
+  userId           String
+  sessionTokenHash String   @unique
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
