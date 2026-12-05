@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, Request } from 'express';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import {
@@ -10,6 +10,7 @@ import {
   normalizeRecoveryCode,
   verifyPassword,
 } from '../lib/crypto.js';
+import { resolvePublicOrigin } from '../lib/origin.js';
 import { prisma } from '../lib/prisma.js';
 import {
   getSessionCookieOptions,
@@ -87,8 +88,8 @@ const regenerateCodesSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
 });
 
-function buildPublicUrl(slug: string): string {
-  const base = env.PUBLIC_APP_URL.replace(/\/+$/, '');
+function buildPublicUrl(slug: string, req: Request): string {
+  const base = resolvePublicOrigin(req);
   return `${base}/u/${slug}`;
 }
 
@@ -193,7 +194,7 @@ authRouter.post(
         user: created.user,
         trackingLink: {
           ...created.trackingLink,
-          url: buildPublicUrl(created.trackingLink.slug),
+          url: buildPublicUrl(created.trackingLink.slug, req),
         },
         recoveryCodes: plainRecoveryCodes,
         csrfToken,

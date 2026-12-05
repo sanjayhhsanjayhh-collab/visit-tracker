@@ -11,6 +11,43 @@ import { linksRouter } from './routes/links.js';
 import { publicRouter } from './routes/public.js';
 import { settingsRouter } from './routes/settings.js';
 
+function buildAllowedOrigins(req: Request): Set<string> {
+  const allowed = new Set<string>(['http://localhost:5173', 'http://localhost:3000']);
+
+  if (env.FRONTEND_URL) {
+    for (const origin of env.FRONTEND_URL.split(',')) {
+      const trimmed = origin.trim().replace(/\/+$/, '');
+      if (trimmed) allowed.add(trimmed);
+    }
+  }
+
+  if (env.PUBLIC_APP_URL) {
+    allowed.add(env.PUBLIC_APP_URL.replace(/\/+$/, ''));
+  }
+
+  const vercelHost = process.env.VERCEL_URL;
+  if (vercelHost) {
+    allowed.add(`https://${vercelHost.replace(/^https?:\/\//, '')}`);
+  }
+
+  const vercelProdHost = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (vercelProdHost) {
+    allowed.add(`https://${vercelProdHost.replace(/^https?:\/\//, '')}`);
+  }
+
+  // Allow same-origin requests on unified Vercel domain / vercel dev
+  const forwardedHost = req.get('x-forwarded-host')?.split(',')[0]?.trim();
+  const host = forwardedHost || req.get('host');
+  if (host) {
+    const proto = req.get('x-forwarded-proto')?.split(',')[0]?.trim() || req.protocol || 'https';
+    allowed.add(`${proto}://${host}`);
+    allowed.add(`http://${host}`);
+    allowed.add(`https://${host}`);
+  }
+
+  return allowed;
+}
+
 export function createApp() {
   const app = express();
 
@@ -24,24 +61,27 @@ export function createApp() {
     })
   );
 
-  const allowedOrigins = env.FRONTEND_URL.split(',').map((o) => o.trim());
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        // Allow requests with no Origin header (e.g. curl, Supertest, server-to-server)
-        if (!origin) {
-          callback(null, true);
-          return;
-        }
-        if (allowedOrigins.includes(origin)) {
-          callback(null, true);
-          return;
-        }
-        callback(new Error('Not allowed by CORS'));
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+    cors((req, callback) => {
+      const origin = req.header('Origin');
+      if (!origin) {
+        callback(null, { origin: true, credentials: true });
+        return;
+      }
+
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      const allowed = buildAllowedOrigins(req as Request);
+      if (allowed.has(normalizedOrigin)) {
+        callback(null, {
+          origin: true,
+          credentials: true,
+          methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+          allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+        });
+        return;
+      }
+
+      callback(new Error('Not allowed by CORS'));
     })
   );
 

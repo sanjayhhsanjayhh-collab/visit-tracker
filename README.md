@@ -68,21 +68,21 @@ npm run build
 
 ## Production Deployment
 
-### Database (Supabase PostgreSQL)
-1. Create a Supabase project and copy the PostgreSQL connection string (`DATABASE_URL`).
-2. Run `npx prisma migrate deploy` against the production `DATABASE_URL`.
+### Option A: Single Vercel Project with Services (Recommended)
+The root [vercel.json](./vercel.json) configures both `frontend` (Vite) and `instatrace-api` (Express) in a single Vercel project under one domain:
 
-### Backend (Render)
-1. Connect your repository to Render using the included `render.yaml` blueprint (root directory: `backend`).
-2. Set environment variables:
-   - `DATABASE_URL`: Your Supabase PostgreSQL URL
-   - `FRONTEND_URL`: Your Vercel frontend origin (e.g. `https://instatrace.vercel.app`)
-   - `PUBLIC_APP_URL`: Same public frontend URL used to build `/u/:slug` links
+- `/api/(.*)` routes to `instatrace-api` (`backend/`)
+- `/(.*)` routes to `frontend` (`frontend/`)
+
+1. Provision a PostgreSQL database (e.g. Supabase PostgreSQL) and run `npx prisma migrate deploy` against `DATABASE_URL`.
+2. In your Vercel project settings, set environment variables:
+   - `DATABASE_URL`: Your PostgreSQL connection string
    - `COOKIE_SECRET` & `CSRF_SECRET`: 32+ character random secrets
-   - `TRUST_PROXY=true`
    - `NODE_ENV=production`
+   - Leave `VITE_API_URL` unset/empty so requests go to same-origin `/api/*`.
+3. Test locally with `vercel dev` or deploy via `vercel --prod`.
 
-### Frontend (Vercel)
-1. Import the repository in Vercel with Root Directory set to `frontend`.
-2. Build Command: `npm run build`, Output Directory: `dist` (`frontend/vercel.json` handles SPA rewrites).
-3. Set `VITE_API_URL` to your Render backend URL (e.g. `https://instatrace-api.onrender.com`).
+### Option B: Separate Deployments (Supabase + Render + Vercel)
+1. **Database (Supabase PostgreSQL):** Create a Supabase project and run `npx prisma migrate deploy` against `DATABASE_URL`.
+2. **Backend (Render):** Connect the repo using `render.yaml` (`rootDir: backend`), and set `DATABASE_URL`, `FRONTEND_URL`, `PUBLIC_APP_URL`, `COOKIE_SECRET`, `CSRF_SECRET`, `TRUST_PROXY=true`, and `NODE_ENV=production`.
+3. **Frontend (Vercel):** Import `frontend/` and set `VITE_API_URL` to your Render backend URL.

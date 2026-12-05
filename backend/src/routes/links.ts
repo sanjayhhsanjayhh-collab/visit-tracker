@@ -1,7 +1,7 @@
-import { Router } from 'express';
+import { Request, Router } from 'express';
 import { z } from 'zod';
-import { env } from '../config/env.js';
 import { generateTrackingSlug } from '../lib/crypto.js';
+import { resolvePublicOrigin } from '../lib/origin.js';
 import { prisma } from '../lib/prisma.js';
 import { requireAuth } from '../middleware/auth.js';
 import { requireCsrf } from '../middleware/csrf.js';
@@ -22,17 +22,20 @@ const updateLinkSchema = z
     message: 'At least one field (enabled or label) is required',
   });
 
-function formatLink(link: {
-  id: string;
-  userId: string;
-  slug: string;
-  label: string;
-  enabled: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-  _count?: { visitEvents: number };
-}) {
-  const base = env.PUBLIC_APP_URL.replace(/\/+$/, '');
+function formatLink(
+  link: {
+    id: string;
+    userId: string;
+    slug: string;
+    label: string;
+    enabled: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    _count?: { visitEvents: number };
+  },
+  req: Request
+) {
+  const base = resolvePublicOrigin(req);
   return {
     id: link.id,
     slug: link.slug,
@@ -72,7 +75,7 @@ linksRouter.get('/me', requireAuth, async (req, res, next) => {
     });
 
     res.json({
-      links: links.map(formatLink),
+      links: links.map((link) => formatLink(link, req)),
     });
   } catch (err) {
     next(err);
@@ -112,7 +115,7 @@ linksRouter.post(
         },
       });
 
-      res.status(201).json({ link: formatLink(created) });
+      res.status(201).json({ link: formatLink(created, req) });
     } catch (err) {
       next(err);
     }
@@ -153,7 +156,7 @@ linksRouter.patch(
         },
       });
 
-      res.json({ link: formatLink(updated) });
+      res.json({ link: formatLink(updated, req) });
     } catch (err) {
       next(err);
     }
@@ -186,7 +189,7 @@ linksRouter.post('/:id/rotate', requireCsrf, requireAuth, async (req, res, next)
       },
     });
 
-    res.json({ link: formatLink(updated) });
+    res.json({ link: formatLink(updated, req) });
   } catch (err) {
     next(err);
   }

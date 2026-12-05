@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { env } from '../config/env.js';
+import { resolvePublicOrigin } from '../lib/origin.js';
 import { prisma } from '../lib/prisma.js';
 import { classifyTraffic } from '../lib/trafficClassifier.js';
 import { trackingRateLimiter } from '../middleware/rateLimit.js';
@@ -119,7 +119,7 @@ publicRouter.post(
         userAgent: req.get('user-agent'),
         httpReferer: req.get('referer'),
         clientReferrer,
-        appHost: env.PUBLIC_APP_URL,
+        appHost: resolvePublicOrigin(req),
       });
 
       // Deduplicate rapid double-fires from the same browser within 30 seconds
